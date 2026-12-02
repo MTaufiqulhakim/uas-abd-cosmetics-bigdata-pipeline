@@ -57,8 +57,8 @@ Seluruh versi image telah di-pin di `docker-compose.yml`:
 ### 1. Clone Repositori & Siapkan Dataset
 
 ```bash
-git clone <url-repositori-anda>
-cd <nama-folder-repositori>
+git clone https://github.com/MTaufiqulhakim/uas-abd-cosmetics-bigdata-pipeline
+cd uas-abd-cosmetics-bigdata-pipeline
 ```
 
 Unduh `2019-Oct.csv` dan `2019-Nov.csv` sesuai panduan di [data/README_DATA.md](data/README_DATA.md) lalu letakkan di dalam folder `data/`.
