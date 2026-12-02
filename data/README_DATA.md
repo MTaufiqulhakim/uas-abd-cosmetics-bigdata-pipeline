@@ -10,7 +10,7 @@ File dataset mentah (`2019-Oct.csv`, `2019-Nov.csv`) dan subset streaming (`even
 | Sumber Kaggle | https://www.kaggle.com/datasets/mkechinov/ecommerce-events-history-in-cosmetics-shop |
 | Atribusi | Open CDP Project / REES46 Marketing Platform |
 | Lisensi | Penggunaan edukasi dan penelitian (sesuai ketentuan halaman dataset Kaggle) |
-| Tanggal Unduh | `<isi tanggal unduh>` |
+| Tanggal Unduh | 30 November 2026 |
 | Periode Data | 1 Oktober 2019 - 30 November 2019 (UTC) |
 
 ## Volume Resmi & Struktur File
