@@ -1,0 +1,4 @@
+periode,view_events,cart_events,remove_events,purchase_events,total_revenue,event_view_to_cart_pct,event_cart_to_purchase_pct,event_view_to_purchase_pct,event_remove_to_cart_pct,total_sessions,view_sessions,cart_sessions,purchase_sessions,session_view_to_cart_pct,session_cart_to_purchase_pct,session_cart_abandonment_pct,avg_order_value_usd
+2019-10,1856678,1203678,577465,245261,1210921.55,64.83,20.38,13.21,47.98,871605,823736,228074,29326,27.69,12.86,89.40,41.29
+2019-11,2067600,1287119,700701,322253,1530831.06,62.25,25.04,15.59,54.44,937770,879229,212702,36568,24.19,17.19,86.13,41.86
+TOTAL,3924278,2490797,1278166,567514,2741752.61,63.47,22.78,14.46,51.32,1809375,1702965,440776,65894,25.88,14.95,87.82,41.61

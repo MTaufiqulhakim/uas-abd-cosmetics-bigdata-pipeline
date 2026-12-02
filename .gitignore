@@ -1,0 +1,17 @@
+# Dataset mentah dan subset streaming (tidak ikut dipush ke GitHub)
+data/*.csv
+data/*.jsonl
+!data/output/
+!data/output/*.csv
+
+# Folder fallback temporer
+jobs/output_csv/
+
+# Python & virtual environment
+__pycache__/
+*.py[cod]
+.venv/
+
+# Metadata OS
+.DS_Store
+Thumbs.db

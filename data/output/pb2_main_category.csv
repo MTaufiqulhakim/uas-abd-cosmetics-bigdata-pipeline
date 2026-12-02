@@ -1,0 +1,8 @@
+main_category,view_count,cart_count,purchase_count,total_revenue,avg_item_price,revenue_share_pct,view_to_purchase_pct
+uncategorized,3832482,2463176,560274,2632126.26,4.7,96.0,14.62
+appliances,46630,8043,1709,58724.4,34.36,2.14,3.67
+furniture,18040,2972,637,27299.89,42.86,1.0,3.53
+apparel,6729,5667,1841,13189.82,7.16,0.48,27.36
+stationery,8788,10220,2920,6510.85,2.23,0.24,33.23
+accessories,11607,719,133,3901.39,29.33,0.14,1.15
+sport,2,0,0,0.0,,0.0,0.0

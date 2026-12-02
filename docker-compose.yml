@@ -1,0 +1,219 @@
+name: spark-kafka
+
+# ---------------------------------------------------------------
+# Konfigurasi Hadoop (dipakai bersama oleh semua service Hadoop)
+# ---------------------------------------------------------------
+x-hadoop-env: &hadoop-env
+  CORE-SITE.XML_fs.defaultFS: hdfs://namenode:8020
+  CORE-SITE.XML_hadoop.http.staticuser.user: root
+
+  HDFS-SITE.XML_dfs.namenode.rpc-address: namenode:8020
+  HDFS-SITE.XML_dfs.namenode.name.dir: /opt/hadoop/dfs/name
+  HDFS-SITE.XML_dfs.datanode.data.dir: /opt/hadoop/dfs/data
+  HDFS-SITE.XML_dfs.replication: "1"
+  HDFS-SITE.XML_dfs.permissions.enabled: "false"
+
+  YARN-SITE.XML_yarn.resourcemanager.hostname: resourcemanager
+  YARN-SITE.XML_yarn.nodemanager.aux-services: mapreduce_shuffle
+  # Dinaikkan dari 1536 agar AM + task MapReduce muat (job pi / wordcount)
+  YARN-SITE.XML_yarn.nodemanager.resource.memory-mb: "4096"
+  YARN-SITE.XML_yarn.nodemanager.resource.cpu-vcores: "2"
+  YARN-SITE.XML_yarn.nodemanager.pmem-check-enabled: "false"
+  YARN-SITE.XML_yarn.nodemanager.vmem-check-enabled: "false"
+
+  MAPRED-SITE.XML_mapreduce.framework.name: yarn
+  MAPRED-SITE.XML_yarn.app.mapreduce.am.env: HADOOP_MAPRED_HOME=$$HADOOP_HOME
+  MAPRED-SITE.XML_mapreduce.map.env: HADOOP_MAPRED_HOME=$$HADOOP_HOME
+  MAPRED-SITE.XML_mapreduce.reduce.env: HADOOP_MAPRED_HOME=$$HADOOP_HOME
+
+services:
+  # ---------------------------------------------------------------
+  # Jalur lanjutan: Kafka (KRaft) + Kafka UI + Cassandra
+  # Dari dalam container, gunakan kafka:19092. Dari laptop, localhost:9092.
+  # ---------------------------------------------------------------
+  kafka:
+    image: apache/kafka:4.3.1
+    container_name: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:19092,EXTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_HEAP_OPTS: "-Xms768m -Xmx768m"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:19092 --list"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    container_name: kafka-ui
+    ports:
+      - "8081:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:19092
+      DYNAMIC_CONFIG_ENABLED: "true"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  cassandra:
+    image: cassandra:5.0
+    container_name: cassandra
+    hostname: cassandra
+    ports:
+      - "9042:9042"
+    environment:
+      MAX_HEAP_SIZE: 1G
+      HEAP_NEWSIZE: 200M
+      CASSANDRA_CLUSTER_NAME: uas-cluster
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
+  # ---------------------------------------------------------------
+  # Hadoop: HDFS (NameNode, DataNode) dan YARN (ResourceManager, NodeManager)
+  # ---------------------------------------------------------------
+  namenode:
+    image: apache/hadoop:3.4.1
+    container_name: namenode
+    hostname: namenode
+    user: root
+    command: >
+      bash -c "if [ ! -d /opt/hadoop/dfs/name/current ]; then
+                 hdfs namenode -format -force;
+               fi && hdfs namenode"
+    ports:
+      - "9870:9870"
+      - "8020:8020"
+    environment:
+      <<: *hadoop-env
+      ENSURE_NAMENODE_DIR: /opt/hadoop/dfs/name
+    volumes:
+      - hadoop-namenode:/opt/hadoop/dfs/name
+      - ./data:/data
+      - ./jobs:/jobs
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/9870'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  datanode:
+    image: apache/hadoop:3.4.1
+    container_name: datanode
+    hostname: datanode
+    user: root
+    command: ["hdfs", "datanode"]
+    ports:
+      - "9864:9864"
+    environment:
+      <<: *hadoop-env
+    volumes:
+      - hadoop-datanode:/opt/hadoop/dfs/data
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  resourcemanager:
+    image: apache/hadoop:3.4.1
+    container_name: resourcemanager
+    hostname: resourcemanager
+    user: root
+    command: ["yarn", "resourcemanager"]
+    ports:
+      - "8088:8088"
+    environment:
+      <<: *hadoop-env
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  nodemanager:
+    # Image Hadoop + Python 3 (dibutuhkan mapper/reducer Hadoop Streaming).
+    # Dockerfile ada di ./nodemanager/Dockerfile
+    build:
+      context: ./nodemanager
+    image: uas-hadoop-python:3.4.1
+    container_name: nodemanager
+    hostname: nodemanager
+    user: root
+    command: ["yarn", "nodemanager"]
+    ports:
+      - "8042:8042"
+    environment:
+      <<: *hadoop-env
+    depends_on:
+      - resourcemanager
+
+  # ---------------------------------------------------------------
+  # Spark 3.5.9 (cocok dengan konektor Cassandra 3.5.1 dan paket Kafka 3.5.9)
+  # Skrip PySpark ada di ./jobs -> /opt/spark/jobs
+  # ---------------------------------------------------------------
+  spark-master:
+    image: apache/spark:3.5.9-python3
+    container_name: spark-master
+    hostname: spark-master
+    user: root
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+      - "4040:4040"
+    volumes:
+      - ./jobs:/opt/spark/jobs
+      - ./data:/data
+      - ivy-cache:/opt/spark/.ivy2
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  spark-worker:
+    image: apache/spark:3.5.9-python3
+    container_name: spark-worker
+    hostname: spark-worker
+    user: root
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+      SPARK_WORKER_CORES: "2"
+      SPARK_WORKER_MEMORY: "3g"
+    ports:
+      - "8082:8081"
+    depends_on:
+      - spark-master
+    volumes:
+      - ./jobs:/opt/spark/jobs
+      - ivy-cache:/opt/spark/.ivy2
+
+volumes:
+  kafka-data:
+  cassandra-data:
+  ivy-cache:
+  hadoop-namenode:
+  hadoop-datanode:
